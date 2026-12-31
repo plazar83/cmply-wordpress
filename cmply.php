@@ -2,8 +2,8 @@
 /**
  * Plugin Name: CMPly – Cookie Consent Banner & GDPR Cookie Scanner
  * Plugin URI: https://cmply.app
- * Description: Cookie consent banner, automatic cookie scanner, prior-consent blocking, and Google Consent Mode v2 for WordPress.
- * Version: 1.0.25
+ * Description: Free customizable cookie banner, hybrid cookie scanner, prior-consent script blocking and Google Consent Mode v2. CMPly account required.
+ * Version: 1.0.26
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: CMPly
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CMPLY_COOKIE_CONSENT_VERSION', '1.0.25' );
+define( 'CMPLY_COOKIE_CONSENT_VERSION', '1.0.26' );
 define( 'CMPLY_COOKIE_CONSENT_FILE', __FILE__ );
 define( 'CMPLY_COOKIE_CONSENT_BASENAME', plugin_basename( __FILE__ ) );
 

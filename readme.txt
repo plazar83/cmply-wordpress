@@ -4,46 +4,56 @@ Tags: cookies, consent, gdpr, cmp, cookie banner
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.25
+Stable tag: 1.0.26
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Cookie consent banner, automatic cookie scanner, prior-consent blocking, and Google Consent Mode v2 for WordPress.
+Free customizable cookie banner, hybrid cookie scanner, prior-consent script blocking and Google Consent Mode v2. CMPly account required.
 
 == Description ==
 
-CMPly is a cookie consent and consent management plugin for WordPress that helps you manage cookies, trackers, and visitor consent.
+CMPly helps you manage cookie consent on your WordPress website with a customizable consent banner, preference center, cookie scanner and consent records in a single dashboard. Start with a free CMPly account and connect your site in a few clicks. No coding or credit card is required to get started.
 
-Automatically scan your website for cookies and tracking technologies, display a customizable cookie consent banner, block non-essential scripts before consent, and manage consent from your CMPly dashboard.
+**See what loads before consent, then decide what should run.** CMPly combines HTTP crawling with focused browser checks to help you find cookies, scripts, third-party services and browser storage, and review differences before and after consent.
+
+= Start Free =
+
+The free plan includes:
+
+* 1 website and up to 25,000 page views per month.
+* Visual design controls for your cookie banner and preference center, including colors, buttons and layouts.
+* One automatic scan when you add your website, followed by up to 5 manual scans per month (no recurring automatic scans).
+* Basic consent analytics with 30-day history.
+* One configurable banner language.
+
+CMPly branding remains on the free plan. Paid plans add higher limits, custom category structure, branding removal, additional languages and scheduled scans depending on your plan. See [current plans](https://cmply.app/pricing).
 
 = Key Features =
 
-* **Cookie Consent Banner** – Display a customizable consent banner and preference center on your WordPress site.
-* **Automatic Cookie Scanner** – Scan your website to detect cookies, trackers, and third-party services.
-* **Prior-Consent Blocking** – Block configured non-essential scripts before the visitor gives consent.
-* **Google Consent Mode v2** – Configure global and regional consent defaults for Google services directly from WordPress.
-* **Cookie Classification** – Organize detected cookies into consent categories.
-* **Consent Records** – Keep records of visitor consent and consent changes.
-* **Multi-language Support** – Automatically detect the visitor's language or configure it manually.
-* **Simple WordPress Integration** – Connect your WordPress site to CMPly in just a few clicks.
+* **Customizable Cookie Consent Banner** – Choose a layout, position, colors and button styles in the visual editor, with live desktop and mobile previews.
+* **Cookie Preference Center** – Let visitors manage consent by category and revisit their choices.
+* **Hybrid Cookie Scanner** – Combine HTTP crawling with representative browser checks to review cookies, scripts, third-party domains and browser storage.
+* **Before-and-After Consent Evidence** – Compare the main page before consent and after accepting all categories. Review observed differences rather than relying only on cookie names.
+* **Prior-Consent Blocking** – Control configured non-essential scripts until the required consent is given.
+* **Google Consent Mode v2** – Manage global and regional consent defaults for your connected website directly in WordPress.
+* **Cookie Classification and Consent Records** – Review detected technologies, assign categories and maintain a record of visitor consent choices.
+* **Localization** – Use a configured banner language, with additional languages and browser-language detection according to your plan.
+* **Fast SDK Delivery** – Load the CMPly SDK via Cloudflare CDN by default, with an origin compatibility option in WordPress.
+* **Simple WordPress Integration** – Connect your WordPress site to CMPly in a few clicks; manage the consent configuration in the web app.
 
-This plugin requires an active CMPly.app site configuration. CMPly provides the consent banner, consent storage, cookie/provider metadata, and related consent-management functionality.
+This plugin requires an active CMPly.app site configuration. CMPly provides the consent banner, cookie/provider metadata, scanning and consent management. WordPress handles the connection and automatically loads the same browser SDK used by CMPly on other websites.
 
 = How It Works =
 
-1. Install and activate the CMPly plugin.
-2. Open Settings > CMPly and connect your website to CMPly.
-3. CMPly scans your website for cookies and tracking technologies.
-4. Review detected cookies and configure your consent banner.
-5. Publish your configuration.
+1. Install and activate CMPly.
+2. In WordPress, open Settings > CMPly and connect your website to a free or existing CMPly account.
+3. Review the initial scan in the CMPly dashboard and classify detected cookies and scripts.
+4. Customize your banner and preference center, then save your configuration.
+5. Visit your website in a fresh browser session to verify the banner and consent behavior. Clear your page cache if needed.
 
-CMPly automatically loads the required consent management configuration on your WordPress website.
+= Hybrid Website Scanning =
 
-= Automatic Cookie Scanner =
-
-CMPly scans your website to identify cookies, trackers, and third-party services.
-
-Detected technologies can be reviewed and classified from your CMPly dashboard, helping you keep your cookie configuration up to date as your website changes.
+The scanner combines a broad HTTP crawl with focused browser rendering. On the main page, CMPly can compare a clean visit before consent with the same page after all categories are accepted. You can inspect individual cookies, scripts, third-party domains and browser storage key names. Results reflect the pages and browser states checked; they are observations for review, not an automatic legal compliance certification.
 
 = Google Consent Mode v2 =
 
@@ -99,7 +109,7 @@ Service links:
 2. Activate the plugin.
 3. Go to Settings > CMPly.
 4. Click Connect to CMPly.
-5. Follow the setup process to scan your website and configure your consent banner.
+5. Follow the setup process to review the scan and configure your consent banner in the CMPly dashboard.
 6. Clear your website cache if you use a caching plugin.
 
 That's it — CMPly will automatically load the consent configuration on your website.
@@ -108,9 +118,21 @@ For an advanced manual setup, you can paste a Site ID from the CMPly dashboard i
 
 == Frequently Asked Questions ==
 
+= Is CMPly free? =
+
+Yes. Start with a free account for one website, up to 25,000 page views per month, visual design controls, an initial automatic scan and five manual scans per month. CMPly branding remains on the free plan. No credit card is required. See [pricing](https://cmply.app/pricing) for limits and paid features.
+
 = Do I need a CMPly account? =
 
-Yes. The WordPress plugin connects your website to the CMPly consent management platform. An advanced manual Site ID setup is also available.
+Yes. The WordPress plugin connects your website to the hosted CMPly service, where the banner, scanner and consent configuration are managed. You can connect in a few clicks, or use your existing site's Site ID for an advanced manual setup.
+
+= Where do I customize the banner? =
+
+Open the CMPly dashboard from your WordPress plugin. The visual editor lets you adjust the banner and preference center, and preview the design without editing CSS.
+
+= What is the difference between a cookie scan and consent evidence? =
+
+The cookie scan discovers technologies across the website using HTTP and focused browser checks. Consent evidence compares the browser's observations before and after accepting all categories on the main page. The results help you review what loads in each state.
 
 = Does CMPly scan my website for cookies? =
 
@@ -124,13 +146,9 @@ CMPly can block configured non-essential scripts until the visitor provides the 
 
 Yes. Global and regional Google Consent Mode v2 settings can be configured for your connected website directly from WordPress.
 
-= Can I customize the cookie banner? =
-
-Yes. Banner appearance, content, and consent settings are managed from your CMPly account.
-
 = Does CMPly support multiple languages? =
 
-Yes. CMPly can automatically use the visitor's browser language, and a specific language can also be configured.
+Yes. Configure a banner language in your CMPly account. Additional languages depend on your plan; browser-language detection can select from the languages you have configured.
 
 = What if my site uses a Content Security Policy (CSP)? =
 
@@ -160,14 +178,21 @@ The WordPress plugin stores only its admin settings in the WordPress database. T
 
 == Screenshots ==
 
-1. CMPly cookie consent banner displayed on the official CMPly website.
-2. Review the connected WordPress site's banner and installation status.
-3. Compare cookies, scripts, third parties, and browser storage before and after consent.
-4. Review detected cookies and assign consent categories.
-5. Customize cookie banner colors, buttons, layout, and appearance.
-6. Configure Google Consent Mode v2 for your connected WordPress website.
+1. A customizable cookie consent banner on a neutral demonstration website.
+2. The visitor preference center with consent categories and detected cookie counts (demonstration data).
+3. Connect a WordPress website and configure SDK delivery in the CMPly plugin (demonstration data).
+4. Design the banner visually with layout, color and live preview controls (demonstration configuration).
+5. Compare before-consent and after-accept observations (demonstration scan data).
+6. Review detected cookies and change their classifications (demonstration scan data).
+7. Manage Google Consent Mode v2 and regional defaults in WordPress (demonstration configuration).
+8. An alternative cookie banner style on the same neutral demonstration website.
 
 == Changelog ==
+
+= 1.0.26 =
+* Updated the WordPress.org description with clear Free plan limits, visual design controls, hybrid scanning and consent evidence.
+* Replaced listing screenshots with English-language demonstrations using fictional site data.
+* Documentation and listing assets only; consent behavior and existing connections are unchanged.
 
 = 1.0.25 =
 * Deliver the SDK via Cloudflare CDN by default, including existing automatic installations without reconnecting.
@@ -267,6 +292,9 @@ The WordPress plugin stores only its admin settings in the WordPress database. T
 * Added live plan and pageview usage synchronization from CMPly.
 
 == Upgrade Notice ==
+
+= 1.0.26 =
+Updated listing documentation and demonstration screenshots. No changes to consent behavior or existing connections.
 
 = 1.0.25 =
 The SDK now loads from cdn.cmply.app by default. Existing connections are retained. If your site restricts script sources, allow the CDN or choose CMPly server (compatibility) in Site Settings; clear the page cache after updating.
