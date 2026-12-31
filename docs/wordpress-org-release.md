@@ -58,7 +58,8 @@ LICENSE
 ## Release safety
 
 - Do not recreate or overwrite an existing WordPress.org version tag. Publish a
-  new patch version for every correction.
+  new patch version for each distributable plugin correction. Directory banner
+  images can be updated independently as described below.
 - Release `1.0.18` was published manually before this workflow existed. The
   first automated production release must therefore be newer than `1.0.18`.
 - Do not push the Git tag until all package checks pass. Pushing the tag is the
@@ -66,3 +67,15 @@ LICENSE
 - If deployment fails before the SVN commit, correct the source or secrets and
   rerun the failed workflow. If SVN already contains the tag, increment the
   plugin version instead of replacing the published tag.
+
+
+## Directory banner-only updates
+
+For a directory header image change, no distributable plugin update or new
+version tag is needed. Commit the normal and Retina PNGs to .wordpress-org
+(and the corresponding design source to tools/wordpress-org-assets). Merge the
+reviewed commit to main, then manually run the **Publish WordPress.org banners**
+workflow with the exact main commit SHA. The workflow verifies that the packaged
+files match the existing stable release, validates the PNG dimensions, and
+commits only the two banner files into the WordPress.org top-level SVN assets
+directory. The existing release and screenshot files remain untouched.

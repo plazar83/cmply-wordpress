@@ -1,0 +1,98 @@
+name: Publish WordPress.org banners
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Exact reviewed main commit with the banner images
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-org-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish only the directory banners
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release and banner files
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          stable="$(sed -nE 's/^Stable tag:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' readme.txt)"
+          [[ "$stable" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git diff --exit-code "$stable" HEAD -- cmply.php assets includes LICENSE readme.txt uninstall.php
+          curl -fsSL --retry 2 "https://plugins.svn.wordpress.org/cmply/tags/$stable/readme.txt" | cmp - readme.txt
+          curl -fsSL --retry 2 "https://plugins.svn.wordpress.org/cmply/tags/$stable/cmply.php" | cmp - cmply.php
+          python - <<'PY'
+          import pathlib, struct
+          for name, expected in [('banner-772x250.png', (772,250)), ('banner-1544x500.png', (1544,500))]:
+              data = (pathlib.Path('.wordpress-org') / name).read_bytes()
+              assert data[:8] == b'\x89PNG\r\n\x1a\n', name
+              assert data[12:16] == b'IHDR' and struct.unpack('>II', data[16:24]) == expected, name
+              assert len(data) < 4 * 1024 * 1024, name
+          PY
+
+      - name: Prepare exact banner changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v svn >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y subversion
+          fi
+          wc="$RUNNER_TEMP/cmply-directory-assets"
+          svn checkout --non-interactive --depth files https://plugins.svn.wordpress.org/cmply/assets "$wc"
+          for file in banner-772x250.png banner-1544x500.png; do
+            test -f "$wc/$file"
+            cp ".wordpress-org/$file" "$wc/$file"
+            svn propset svn:mime-type image/png "$wc/$file"
+          done
+          cd "$wc"
+          svn status
+          # Any changed path other than the two approved banner files is an error.
+          while IFS= read -r line; do
+            [[ -z "$line" || "$line" =~ ^[\ M]{2}[[:space:]]+banner-(772x250|1544x500)\.png$ ]] || exit 1
+          done < <(svn status)
+
+      - name: Commit only banner images to WordPress.org
+        shell: bash
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cmply-directory-assets"
+          if [[ -z "$(svn status)" ]]; then
+            echo "Banners already match SVN."
+            exit 0
+          fi
+          test -n "$SVN_USERNAME" && test -n "$SVN_PASSWORD"
+          svn commit --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password "$SVN_PASSWORD" \
+            -m "Refresh CMPly plugin directory banner images" banner-772x250.png banner-1544x500.png
+
+      - name: Verify published banner bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in banner-772x250.png banner-1544x500.png; do
+            curl -fsSL --retry 3 "https://plugins.svn.wordpress.org/cmply/assets/$file" | cmp - ".wordpress-org/$file"
+            sha256sum ".wordpress-org/$file"
+          done
