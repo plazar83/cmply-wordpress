@@ -5,7 +5,7 @@
 
 define( 'ABSPATH', __DIR__ );
 define( 'MINUTE_IN_SECONDS', 60 );
-define( 'CMPLY_COOKIE_CONSENT_VERSION', '1.0.21' );
+define( 'CMPLY_COOKIE_CONSENT_VERSION', '1.0.25' );
 define( 'CMPLY_COOKIE_CONSENT_BASENAME', 'cmply/cmply.php' );
 
 $test_user_id = 42;
@@ -13,6 +13,9 @@ $test_options = array();
 $test_transients = array();
 $test_remote_response = array();
 $test_remote_requests = 0;
+$test_remote_url = '';
+$test_remote_args = array();
+$test_is_admin = false;
 
 class WP_Error {}
 
@@ -87,6 +90,25 @@ function wp_parse_url( $value, $component = -1 ) {
 	return parse_url( $value, $component );
 }
 
+function is_admin() {
+	global $test_is_admin;
+	return $test_is_admin;
+}
+
+function esc_attr( $value ) {
+	return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' );
+}
+
+function esc_html_e( $value, $domain ) {
+	echo esc_attr( $value );
+}
+
+function selected( $value, $expected ) {
+	if ( $value === $expected ) {
+		echo 'selected="selected"';
+	}
+}
+
 function wp_create_nonce( $action ) {
 	return 'cmply_connect_callback' === $action ? 'test-callback-nonce' : '';
 }
@@ -107,9 +129,11 @@ function wp_json_encode( $value ) {
 	return json_encode( $value );
 }
 
-function wp_safe_remote_request() {
-	global $test_remote_response, $test_remote_requests;
+function wp_safe_remote_request( $url, $args ) {
+	global $test_remote_response, $test_remote_requests, $test_remote_url, $test_remote_args;
 	++$test_remote_requests;
+	$test_remote_url = $url;
+	$test_remote_args = $args;
 	return $test_remote_response;
 }
 
@@ -185,7 +209,7 @@ $payload = '42.' . ( time() - 1 ) . '.expiredtoken';
 $expired = $payload . '.' . hash_hmac( 'sha256', $payload, wp_salt( 'auth' ) );
 assert_state( ! $consume->invoke( null, $expired ), 'expired state must fail' );
 
-$connect_url = $connect->invoke( null, array( 'sdk_base_url' => 'https://cmply.app' ) );
+$connect_url = $connect->invoke( null );
 parse_str( wp_parse_url( $connect_url, PHP_URL_QUERY ), $connect_query );
 $return_url = $connect_query['return_url'] ?? '';
 parse_str( wp_parse_url( $return_url, PHP_URL_QUERY ), $return_query );
@@ -298,4 +322,75 @@ assert_state( 1 === $test_remote_requests, 'the GCM cache must prevent duplicate
 assert_state( false !== strpos( $plugin_source, "set_transient( self::gcm_cache_key( \$options )" ), 'saved GCM settings must populate the cache' );
 assert_state( false !== strpos( $plugin_source, "check_admin_referer( 'cmply_save_gcm' )" ), 'GCM updates must verify a WordPress nonce' );
 
-echo "Connection state tests passed.\n";
+// Existing installations must switch only SDK delivery and preserve all connection state.
+$options_method = $class->getMethod( 'options' );
+$sdk_url = $class->getMethod( 'sdk_url' );
+$endpoint = $class->getMethod( 'service_endpoint' );
+foreach ( array( $options_method, $sdk_url, $endpoint ) as $method ) {
+	$method->setAccessible( true );
+}
+$legacy = array(
+	'enabled' => 1, 'auto_inject' => 1, 'site_id' => $gcm_options['site_id'],
+	'sdk_base_url' => 'https://cmply.app', 'sdk_version' => '3',
+	'language' => 'nb', 'exclude_paths' => '/checkout/*',
+	'connection_id' => $gcm_options['connection_id'], 'plan' => 'pro',
+);
+$test_options['cmply_options'] = $legacy;
+$merged = $options_method->invoke( null );
+assert_state( 'cdn' === $merged['sdk_delivery'], 'existing installation must default to CDN' );
+assert_state( $legacy['site_id'] === $merged['site_id'] && $legacy['connection_id'] === $merged['connection_id'], 'existing connections must be preserved' );
+assert_state( $gcm_options['site_id'] === $merged['site_id'] && 'nb' === $merged['language'] && '/checkout/*' === $merged['exclude_paths'], 'site and language settings must be preserved' );
+assert_state( 'https://cdn.cmply.app/sdk/init.js?v=3' === $sdk_url->invoke( null, $merged ), 'SDK CDN URL must preserve version' );
+assert_state( 'https://cdn.cmply.app/sdk/init.js' === $sdk_url->invoke( null, array() ), 'new installations default to CDN' );
+$compat = CMPly_Cookie_Consent::sanitize_options( array_merge( $merged, array( 'sdk_delivery' => 'origin' ) ) );
+assert_state( 'https://cmply.app/sdk/init.js?v=3' === $sdk_url->invoke( null, $compat ), 'compatibility option must restore origin SDK' );
+$test_options['cmply_options'] = $compat;
+assert_state( 'origin' === CMPly_Cookie_Consent::sanitize_options( $legacy )['sdk_delivery'], 'connection refresh must retain compatibility choice' );
+foreach ( array( 'https://attacker.invalid', 'https://cdn.cmply.app', array( 'origin' ) ) as $bad ) {
+	$san = CMPly_Cookie_Consent::sanitize_options( array_merge( $merged, array( 'sdk_base_url' => 'https://attacker.invalid', 'sdk_delivery' => $bad ) ) );
+	assert_state( 'https://cmply.app' === $san['sdk_base_url'], 'legacy URL must be fixed to origin' );
+	assert_state( 'cdn' === $san['sdk_delivery'], 'only a known SDK delivery choice is accepted' );
+	assert_state( 'https://cdn.cmply.app/sdk/init.js?v=3' === $sdk_url->invoke( null, $san ), 'invalid delivery must never load third-party code' );
+}
+assert_state( 'cmply.app' === wp_parse_url( $connect->invoke( null ), PHP_URL_HOST ), 'Connect host must remain origin' );
+assert_state( 'https://cmply.app/api/integrations/wordpress/connect/exchange' === $endpoint->invoke( null, '/api/integrations/wordpress/connect/exchange' ), 'exchange endpoint cannot use CDN' );
+$test_remote_response = array( 'response' => array( 'code' => 200 ), 'body' => json_encode( array( 'ok' => true, 'data' => array( 'enabled' => true, 'mode' => 'advanced', 'defaults' => array( $gcm_row ) ) ) ) );
+foreach ( array( 'cdn', 'origin' ) as $delivery ) {
+	$input = array_merge( $gcm_options, array( 'sdk_delivery' => $delivery, 'sdk_base_url' => 'https://attacker.invalid' ) );
+	assert_state( ! empty( $request_gcm->invoke( null, $input )['ok'] ), 'GCM must work on both delivery modes' );
+	assert_state( 'cmply.app' === wp_parse_url( $test_remote_url, PHP_URL_HOST ), 'GCM credentials must go only to origin' );
+	assert_state( 0 === $test_remote_args['redirection'], 'credential-bearing requests must not follow redirects' );
+	assert_state( $test_options['cmply_api_key'] === json_decode( $test_remote_args['body'], true )['apiKey'], 'GCM must keep the existing API key' );
+}
+$test_options['cmply_options'] = $legacy;
+$_SERVER['REQUEST_URI'] = '/article/';
+ob_start();
+CMPly_Cookie_Consent::print_sdk_script();
+$html = ob_get_clean();
+assert_state( 1 === substr_count( $html, '<script ' ), 'exactly one SDK tag must be printed' );
+assert_state( false !== strpos( $html, 'src="https://cdn.cmply.app/sdk/init.js?v=3"' ), 'frontend must print CDN src' );
+assert_state( false !== strpos( $html, 'data-site-id="' . $legacy['site_id'] . '"' ) && false !== strpos( $html, 'data-lang="nb"' ), 'existing attributes must be retained' );
+assert_state( false === strpos( $html, 'async' ) && false === strpos( $html, 'defer' ), 'prior consent blocking requires synchronous loading' );
+assert_state( false === strpos( $html, $test_options['cmply_api_key'] ), 'API key must never appear in public HTML' );
+foreach ( array(
+	array( 'enabled' => 0 ), array( 'auto_inject' => 0 ), array( 'site_id' => '' ),
+) as $off ) {
+	$test_options['cmply_options'] = array_merge( $legacy, $off );
+	ob_start(); CMPly_Cookie_Consent::print_sdk_script(); $out = ob_get_clean();
+	assert_state( '' === $out, 'disabled, manual and unconfigured sites must not inject SDK' );
+}
+$test_options['cmply_options'] = $legacy;
+$_SERVER['REQUEST_URI'] = '/checkout/pay';
+ob_start(); CMPly_Cookie_Consent::print_sdk_script(); $out = ob_get_clean();
+assert_state( '' === $out, 'excluded pages must not inject SDK' );
+$_SERVER['REQUEST_URI'] = '/article/';
+$test_is_admin = true;
+ob_start(); CMPly_Cookie_Consent::print_sdk_script(); $out = ob_get_clean();
+assert_state( '' === $out, 'admin must not inject SDK' );
+$test_is_admin = false;
+$test_options['cmply_options'] = $compat;
+ob_start(); CMPly_Cookie_Consent::print_sdk_script(); $out = ob_get_clean();
+assert_state( false !== strpos( $out, 'src="https://cmply.app/sdk/init.js?v=3"' ), 'compatibility mode must print old URL' );
+ob_start(); CMPly_Cookie_Consent::render_sdk_delivery_field(); $out = ob_get_clean();
+assert_state( false !== strpos( $out, 'value="origin" selected="selected"' ), 'compatibility choice must be selected in settings' );
+echo "Connection state and SDK delivery tests passed.\n";

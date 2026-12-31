@@ -16,7 +16,8 @@ final class CMPly_Cookie_Consent {
 	const OPTION_NAME = 'cmply_options';
 	const SECRET_OPTION_NAME = 'cmply_api_key';
 	const CONNECTION_OPTION_NAME = 'cmply_connection_id';
-	const SERVICE_HOST = 'cmply.app';
+	const SERVICE_ORIGIN = 'https://cmply.app';
+	const SDK_CDN_ORIGIN = 'https://cdn.cmply.app';
 	const GCM_CACHE_PREFIX = 'cmply_gcm_';
 	const GCM_CACHE_TTL = 300;
 	private static $connection_state_error = 'callback_invalid';
@@ -31,7 +32,9 @@ final class CMPly_Cookie_Consent {
 			'enabled'       => 1,
 			'auto_inject'   => 1,
 			'site_id'       => '',
-			'sdk_base_url'  => 'https://cmply.app',
+			// Preserve the legacy origin option for older plugin versions; never use it for credentials.
+			'sdk_base_url'  => self::SERVICE_ORIGIN,
+			'sdk_delivery'  => 'cdn',
 			'sdk_version'   => '',
 			'language'      => '',
 			'exclude_paths' => '',
@@ -88,6 +91,8 @@ final class CMPly_Cookie_Consent {
 		}
 
 		$options = wp_parse_args( $options, self::defaults() );
+		$options['sdk_base_url'] = self::SERVICE_ORIGIN;
+		$options['sdk_delivery'] = self::normalize_sdk_delivery( $options['sdk_delivery'] );
 		if ( empty( $options['connection_id'] ) ) {
 			$options['connection_id'] = sanitize_text_field( get_option( self::CONNECTION_OPTION_NAME, '' ) );
 		}
@@ -157,7 +162,7 @@ final class CMPly_Cookie_Consent {
 		self::add_field( 'enabled', __( 'Enable CMPly', 'cmply' ), 'render_enabled_field' );
 		self::add_field( 'auto_inject', __( 'Auto-inject SDK', 'cmply' ), 'render_auto_inject_field' );
 		self::add_field( 'site_id', __( 'Site ID', 'cmply' ), 'render_site_id_field' );
-		self::add_field( 'sdk_base_url', __( 'SDK Base URL', 'cmply' ), 'render_sdk_base_url_field' );
+		self::add_field( 'sdk_delivery', __( 'SDK delivery', 'cmply' ), 'render_sdk_delivery_field' );
 		self::add_field( 'sdk_version', __( 'SDK Version', 'cmply' ), 'render_sdk_version_field' );
 		self::add_field( 'language', __( 'Language override', 'cmply' ), 'render_language_field' );
 		self::add_field( 'exclude_paths', __( 'Exclude Paths', 'cmply' ), 'render_exclude_paths_field' );
@@ -189,14 +194,14 @@ final class CMPly_Cookie_Consent {
 	 */
 	public static function sanitize_options( $input ) {
 		$input    = is_array( $input ) ? $input : array();
-		$defaults = self::defaults();
 		$current  = self::options();
 		$output   = array();
 
 		$output['enabled']       = empty( $input['enabled'] ) ? 0 : 1;
 		$output['auto_inject']   = empty( $input['auto_inject'] ) ? 0 : 1;
 		$output['site_id']       = isset( $input['site_id'] ) ? sanitize_text_field( wp_unslash( $input['site_id'] ) ) : '';
-		$output['sdk_base_url']  = isset( $input['sdk_base_url'] ) ? self::sanitize_service_url( wp_unslash( $input['sdk_base_url'] ) ) : $defaults['sdk_base_url'];
+		$output['sdk_base_url']  = self::SERVICE_ORIGIN;
+		$output['sdk_delivery']  = self::normalize_sdk_delivery( $input['sdk_delivery'] ?? $current['sdk_delivery'] );
 		$output['sdk_version']   = isset( $input['sdk_version'] ) ? preg_replace( '/[^a-zA-Z0-9._-]/', '', sanitize_text_field( wp_unslash( $input['sdk_version'] ) ) ) : '';
 		$output['language']      = isset( $input['language'] ) ? preg_replace( '/[^a-zA-Z_-]/', '', sanitize_text_field( wp_unslash( $input['language'] ) ) ) : '';
 		$output['exclude_paths'] = isset( $input['exclude_paths'] ) ? sanitize_textarea_field( wp_unslash( $input['exclude_paths'] ) ) : '';
@@ -206,10 +211,6 @@ final class CMPly_Cookie_Consent {
 		$output['pageviews_limit'] = isset( $input['pageviews_limit'] ) ? max( -1, (int) $input['pageviews_limit'] ) : (int) $current['pageviews_limit'];
 		$output['connection_id']   = isset( $input['connection_id'] ) ? sanitize_text_field( $input['connection_id'] ) : $current['connection_id'];
 		$output['last_synced_at']  = isset( $input['last_synced_at'] ) ? max( 0, (int) $input['last_synced_at'] ) : max( 0, (int) $current['last_synced_at'] );
-
-		if ( empty( $output['sdk_base_url'] ) ) {
-			$output['sdk_base_url'] = $defaults['sdk_base_url'];
-		}
 
 		return $output;
 	}
@@ -259,15 +260,18 @@ final class CMPly_Cookie_Consent {
 	}
 
 	/**
-	 * Render SDK base URL field.
+	 * Render SDK delivery field.
 	 *
 	 * @return void
 	 */
-	public static function render_sdk_base_url_field() {
+	public static function render_sdk_delivery_field() {
 		$options = self::options();
 		?>
-		<input class="regular-text code" type="url" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[sdk_base_url]" value="<?php echo esc_attr( $options['sdk_base_url'] ); ?>" />
-		<p class="description"><?php esc_html_e( 'For security, connection credentials are sent only to https://cmply.app.', 'cmply' ); ?></p>
+		<select name="<?php echo esc_attr( self::OPTION_NAME ); ?>[sdk_delivery]">
+			<option value="cdn" <?php selected( $options['sdk_delivery'], 'cdn' ); ?>><?php esc_html_e( 'Cloudflare CDN (recommended)', 'cmply' ); ?></option>
+			<option value="origin" <?php selected( $options['sdk_delivery'], 'origin' ); ?>><?php esc_html_e( 'CMPly server (compatibility)', 'cmply' ); ?></option>
+		</select>
+		<p class="description"><?php esc_html_e( 'The CDN serves only the JavaScript SDK. Connection credentials and API requests always go to https://cmply.app. If your site restricts script sources, allow https://cdn.cmply.app or select the compatibility option.', 'cmply' ); ?></p>
 		<?php
 	}
 
@@ -379,7 +383,7 @@ final class CMPly_Cookie_Consent {
 		$connection_code = isset( $_GET['connection_code'] ) ? sanitize_text_field( wp_unslash( $_GET['connection_code'] ) ) : '';
 		$exchange_url    = isset( $_GET['exchange_url'] ) ? esc_url_raw( wp_unslash( $_GET['exchange_url'] ) ) : '';
 		$options         = self::options();
-		$expected_url    = self::service_endpoint( $options, '/api/integrations/wordpress/connect/exchange' );
+		$expected_url    = self::service_endpoint( '/api/integrations/wordpress/connect/exchange' );
 
 		if ( empty( $site_id ) || empty( $connection_id ) || empty( $connection_code ) || empty( $expected_url ) || $exchange_url !== $expected_url ) {
 			wp_safe_redirect( admin_url( 'options-general.php?page=cmply&tab=site-settings&cmply_error=missing_site_id' ) );
@@ -390,6 +394,7 @@ final class CMPly_Cookie_Consent {
 			$exchange_url,
 			array(
 				'timeout' => 15,
+				'redirection' => 0,
 				'headers' => array( 'Content-Type' => 'application/json' ),
 				'body'    => wp_json_encode(
 					array(
@@ -605,7 +610,7 @@ final class CMPly_Cookie_Consent {
 	 */
 	private static function refresh_account_snapshot( $options ) {
 		$api_key = get_option( self::SECRET_OPTION_NAME, '' );
-		$url     = self::service_endpoint( $options, '/api/integrations/wordpress/connect/verify' );
+		$url     = self::service_endpoint( '/api/integrations/wordpress/connect/verify' );
 		if ( empty( $options['site_id'] ) || empty( $api_key ) || empty( $url ) ) {
 			return false;
 		}
@@ -623,6 +628,7 @@ final class CMPly_Cookie_Consent {
 			$url,
 			array(
 				'timeout' => 15,
+				'redirection' => 0,
 				'headers' => array( 'Content-Type' => 'application/json' ),
 				'body'    => wp_json_encode( $request_body ),
 			)
@@ -794,7 +800,7 @@ final class CMPly_Cookie_Consent {
 						<?php if ( $is_connected ) : ?>
 							<a class="cmply-button cmply-button-primary" href="https://cmply.app/dashboard" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Go to Web App', 'cmply' ); ?></a>
 						<?php else : ?>
-							<a class="cmply-button cmply-button-primary" href="<?php echo esc_url( self::connect_url( $options ) ); ?>"><?php esc_html_e( 'Connect to CMPly', 'cmply' ); ?></a>
+							<a class="cmply-button cmply-button-primary" href="<?php echo esc_url( self::connect_url() ); ?>"><?php esc_html_e( 'Connect to CMPly', 'cmply' ); ?></a>
 						<?php endif; ?>
 						<a class="cmply-button cmply-button-secondary" href="<?php echo esc_url( admin_url( 'options-general.php?page=cmply&tab=site-settings' ) ); ?>"><?php echo esc_html( $is_connected ? __( 'Edit connection', 'cmply' ) : __( 'Add Site ID', 'cmply' ) ); ?></a>
 					</div>
@@ -989,10 +995,11 @@ final class CMPly_Cookie_Consent {
 
 		$path     = '/api/integrations/wordpress/sites/' . rawurlencode( (string) $options['site_id'] ) . '/gcm';
 		$response = wp_safe_remote_request(
-			self::service_endpoint( $options, $path ),
+			self::service_endpoint( $path ),
 			array(
 				'method'  => $method,
 				'timeout' => 15,
+				'redirection' => 0,
 				'headers' => array( 'Content-Type' => 'application/json' ),
 				'body'    => wp_json_encode( $body ),
 			)
@@ -1216,7 +1223,7 @@ final class CMPly_Cookie_Consent {
 				<p><?php esc_html_e( 'Use the connection button to sign in to CMPly, choose a site, and return with the Site ID filled automatically. Manual Site ID entry remains available below.', 'cmply' ); ?></p>
 				<div class="cmply-actions">
 					<?php if ( $show_connect ) : ?>
-						<a class="cmply-button cmply-button-primary" href="<?php echo esc_url( self::connect_url( $options ) ); ?>"><?php echo esc_html( $is_connected ? __( 'Reconnect', 'cmply' ) : __( 'Connect to CMPly', 'cmply' ) ); ?></a>
+						<a class="cmply-button cmply-button-primary" href="<?php echo esc_url( self::connect_url() ); ?>"><?php echo esc_html( $is_connected ? __( 'Reconnect', 'cmply' ) : __( 'Connect to CMPly', 'cmply' ) ); ?></a>
 					<?php endif; ?>
 					<?php if ( $is_configured ) : ?>
 						<a class="cmply-button cmply-button-secondary" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cmply_verify_connection' ), 'cmply_verify_connection' ) ); ?>"><?php esc_html_e( 'Verify connection', 'cmply' ); ?></a>
@@ -1252,10 +1259,13 @@ final class CMPly_Cookie_Consent {
 			<hr />
 			<h2><?php esc_html_e( 'External Service Disclosure', 'cmply' ); ?></h2>
 			<p><?php esc_html_e( 'This plugin connects your website to CMPly.app to load banner settings, cookie/provider data, and record consent choices. The CMPly SDK runs on the public website only when the plugin is enabled and a Site ID is configured.', 'cmply' ); ?></p>
+			<p><?php esc_html_e( 'By default, the public SDK is served from CMPly’s Cloudflare CDN, which receives standard request metadata. Account connection credentials and consent API requests remain on CMPly.app.', 'cmply' ); ?></p>
 			<p>
 				<a href="https://cmply.app/privacy" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'CMPly Privacy Policy', 'cmply' ); ?></a>
 				|
 				<a href="https://cmply.app/terms" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'CMPly Terms', 'cmply' ); ?></a>
+				|
+				<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Cloudflare Privacy Policy', 'cmply' ); ?></a>
 			</p>
 
 		</div>
@@ -1449,7 +1459,8 @@ final class CMPly_Cookie_Consent {
 	 * @return string
 	 */
 	private static function sdk_url( $options ) {
-		$base_url = untrailingslashit( (string) $options['sdk_base_url'] );
+		$delivery = self::normalize_sdk_delivery( $options['sdk_delivery'] ?? 'cdn' );
+		$base_url = 'origin' === $delivery ? self::SERVICE_ORIGIN : self::SDK_CDN_ORIGIN;
 		$url      = $base_url . '/sdk/init.js';
 
 		if ( ! empty( $options['sdk_version'] ) ) {
@@ -1462,11 +1473,10 @@ final class CMPly_Cookie_Consent {
 	/**
 	 * Build CMPly web app connect URL.
 	 *
-	 * @param array<string, mixed> $options Plugin options.
 	 * @return string
 	 */
-	private static function connect_url( $options ) {
-		$base_url   = self::sanitize_service_url( (string) $options['sdk_base_url'] );
+	private static function connect_url() {
+		$base_url   = self::SERVICE_ORIGIN;
 		$state      = self::create_connection_state();
 		$return_url = add_query_arg(
 			'_wpnonce',
@@ -1549,35 +1559,23 @@ final class CMPly_Cookie_Consent {
 	}
 
 	/**
-	 * Restrict service URLs to CMPly over HTTPS.
+	 * Restrict SDK delivery to the two supported first-party origins.
 	 *
-	 * @param string $url Candidate URL.
+	 * @param mixed $delivery Candidate setting.
 	 * @return string
 	 */
-	private static function sanitize_service_url( $url ) {
-		$url   = esc_url_raw( untrailingslashit( (string) $url ), array( 'https' ) );
-		$host  = wp_parse_url( $url, PHP_URL_HOST );
-		$port  = wp_parse_url( $url, PHP_URL_PORT );
-		$query = wp_parse_url( $url, PHP_URL_QUERY );
-
-		if ( self::SERVICE_HOST !== strtolower( (string) $host ) || ! empty( $port ) || ! empty( $query ) ) {
-			return 'https://' . self::SERVICE_HOST;
-		}
-
-		return $url;
+	private static function normalize_sdk_delivery( $delivery ) {
+		return 'origin' === $delivery ? 'origin' : 'cdn';
 	}
 
 	/**
 	 * Build a trusted CMPly API endpoint.
 	 *
-	 * @param array<string, mixed> $options Plugin options.
-	 * @param string               $path Endpoint path.
+	 * @param string $path Endpoint path.
 	 * @return string
 	 */
-	private static function service_endpoint( $options, $path ) {
-		$base_url = self::sanitize_service_url( (string) $options['sdk_base_url'] );
-
-		return untrailingslashit( $base_url ) . '/' . ltrim( $path, '/' );
+	private static function service_endpoint( $path ) {
+		return self::SERVICE_ORIGIN . '/' . ltrim( $path, '/' );
 	}
 
 	/**

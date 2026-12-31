@@ -4,7 +4,7 @@ Tags: cookies, consent, gdpr, cmp, cookie banner
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.24
+Stable tag: 1.0.25
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,13 +73,13 @@ When an administrator chooses Connect or Verify, WordPress sends the site URL, c
 
 The administrator-side connection and GCM requests use CMPly endpoints under `https://cmply.app/api/integrations/wordpress/`, including `/sites/{siteId}/gcm`. These requests are used only to authenticate the WordPress connection and read or save the connected site's settings.
 
-The plugin loads the CMPly JavaScript SDK from:
+The plugin loads the CMPly JavaScript SDK from `https://cdn.cmply.app/sdk/init.js` by default. Cloudflare Pages delivers the static SDK and receives standard request metadata (such as IP address, browser user agent, and referrer). No WordPress connection credentials are sent to the CDN. See [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
-* `https://cmply.app/sdk/init.js`
+The compatibility option in Settings > CMPly > Site Settings > SDK delivery loads the SDK from `https://cmply.app/sdk/init.js` instead. The CMPly API and account connection always remain on `https://cmply.app`.
 
 The SDK may request these CMPly API endpoints in the visitor's browser:
 
-* `/api/sites/{siteId}` to load banner settings.
+* `/api/sites/{siteId}/sdk-config` to load banner settings.
 * `/api/sites/{siteId}/cookies-list` to load cookie details.
 * `/api/sites/{siteId}/providers` to load detected provider rules.
 * `/api/sites/{siteId}/view` to record a banner/site view.
@@ -132,6 +132,10 @@ Yes. Banner appearance, content, and consent settings are managed from your CMPl
 
 Yes. CMPly can automatically use the visitor's browser language, and a specific language can also be configured.
 
+= What if my site uses a Content Security Policy (CSP)? =
+
+Allow `https://cdn.cmply.app` in your script sources and retain `https://cmply.app` for CMPly API requests. Existing restrictions on inline scripts and other resources still apply. If you cannot change your site's script policy, select CMPly server (compatibility) under Site Settings > SDK delivery, and clear any full-page cache after changing the delivery option. You can also keep an existing manually embedded SDK on its original URL.
+
 = Why is the CMPly script not loaded with defer or async? =
 
 CMPly needs to execute early during page loading so it can prevent configured third-party scripts from running before consent. Loading it with `defer` or `async` could make prior-consent blocking less reliable.
@@ -164,6 +168,11 @@ The WordPress plugin stores only its admin settings in the WordPress database. T
 6. Configure Google Consent Mode v2 for your connected WordPress website.
 
 == Changelog ==
+
+= 1.0.25 =
+* Deliver the SDK via Cloudflare CDN by default, including existing automatic installations without reconnecting.
+* Keep account connection and API requests on CMPly's original server, independent of SDK delivery.
+* Add a compatibility setting to keep loading the SDK from the original server when needed. Keep early script loading and existing exclusions unchanged.
 
 = 1.0.24 =
 * Refreshed the cookie banner screenshot using the official CMPly website for consistent branding.
@@ -256,3 +265,8 @@ The WordPress plugin stores only its admin settings in the WordPress database. T
 * Initial release.
 * Added one-time connection exchange and server-side connection verification.
 * Added live plan and pageview usage synchronization from CMPly.
+
+== Upgrade Notice ==
+
+= 1.0.25 =
+The SDK now loads from cdn.cmply.app by default. Existing connections are retained. If your site restricts script sources, allow the CDN or choose CMPly server (compatibility) in Site Settings; clear the page cache after updating.
