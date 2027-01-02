@@ -30,10 +30,10 @@ The plugin is built for the WordPress.org plugin directory with the public plugi
 The plugin stores configuration in the WordPress database and prints the CMPly SDK on public pages:
 
 ```html
-<script src="https://cmply.app/sdk/init.js" data-site-id="YOUR_SITE_ID"></script>
+<script src="https://cdn.cmply.app/sdk/init.js" data-site-id="YOUR_SITE_ID"></script>
 ```
 
-The SDK then loads CMPly settings and consent data from `cmply.app` in the visitor's browser.
+The original SDK URL (`https://cmply.app/sdk/init.js`) remains supported as a compatibility fallback. API requests still go to `cmply.app`, where the SDK loads settings and consent data in the visitor's browser.
 
 If the SDK is already inserted manually in the theme or a header manager, turn off **Auto-inject SDK** in Settings > CMPly and keep only one CMPly SDK script on the page.
 
